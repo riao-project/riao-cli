@@ -1,9 +1,14 @@
 import { join as joinPath } from 'path';
 import { existsSync, mkdirSync, writeFileSync } from 'fs';
-import { getDatabasePath, loadDatabase } from '@riao/dbal/database';
-import { databaseOption, nameOption } from '../options';
+import { getDatabasePath } from '@riao/dbal/database';
+import { nameOption } from '../options';
 import { Command, ParsedArguments } from 'ts-commands';
-import { nameClassAndFile } from '../name-class-and-file';
+import {
+	assertValidKebabCase,
+	toDatabaseVariableName,
+	toKebabCase,
+} from '../utils/string-utils/kebab';
+import { toPascalCase } from '../utils/string-utils/to-pascal-case';
 import { DbDrivers, dbDriverProperties, dbDriverOption } from '../options';
 import { execSync } from 'child_process';
 
@@ -21,12 +26,10 @@ export class DatabaseCreateCommand extends Command {
 	override options = [dbDriverOption];
 
 	override async handle(args: Args) {
-		let { fileName, className } = nameClassAndFile(args.name);
-		const folderName = fileName.replace('.ts', '');
-		const constName =
-			className.replace(/(?:^|\s)\S/, (a) => a.toLowerCase()) + 'db';
-
-		className += 'Database';
+		const folderName = toKebabCase(args.name);
+		assertValidKebabCase(folderName);
+		const className = toPascalCase(folderName) + 'Database';
+		const constName = toDatabaseVariableName(folderName);
 
 		const rootDir = getDatabasePath();
 		const databaseDir = joinPath(rootDir, folderName);
@@ -46,7 +49,7 @@ export class DatabaseCreateCommand extends Command {
 		// Create index file
 		const indexFilePath = joinPath(databaseDir, 'index.ts');
 		const indexFile = [
-			`import { ${baseClassName} } from \'${baseClassPackage}\';`,
+			`import { ${baseClassName} } from '${baseClassPackage}';`,
 			'',
 			`export default class ${className} extends ${baseClassName} {`,
 			`\toverride name = '${folderName}';`,
